@@ -74,31 +74,23 @@ variable "dns_token" {
   sensitive   = true
 }
 
-variable "ldap_host" {
-  description = "LDAP/LDAPS hostname (certificate SAN); defaults to ldap.<domain>"
+variable "ldap_fqdn" {
+  description = "OpenDirectory LDAP server FQDN (e.g., ldap.example.com). Read from the LDAP_FQDN environment variable if set."
   type        = string
   default     = null
+  sensitive   = false
 }
 
-variable "ldap_admin_host" {
-  description = "phpLDAPadmin hostname; defaults to ldapadmin.<domain>"
+variable "ldap_user" {
+  description = "OpenDirectory LDAP bind user (e.g., uid=serviceaccount,ou=users,dc=example,dc=com). Read from the LDAP_USER environment variable if set."
   type        = string
   default     = null
+  sensitive   = true
 }
 
-variable "ldap_allowed_cidrs" {
-  description = "IPv4 CIDRs allowed through the NodeBalancer firewall. Empty = open to the internet. NOTE: applies to the whole shared NodeBalancer (Grafana and phpLDAPadmin too)."
-  type        = list(string)
-  default     = []
-}
-
-variable "ldap_tls_enforce" {
-  description = "Require TLS (STARTTLS or LDAPS) for all LDAP binds. Off by default so plaintext clients can be tested."
-  type        = bool
-  default     = false
-}
-
-variable "deploy_ldap" {
-  description = "Deploy the test OpenLDAP server (and its GUI)? true or false. Has no default, so Terraform prompts every run; set it in tfvars or with -var to skip the prompt."
-  type        = bool
+variable "ldap_password" {
+  description = "OpenDirectory LDAP bind password. Read from the LDAP_PASSWORD environment variable if set."
+  type        = string
+  default     = null
+  sensitive   = true
 }
