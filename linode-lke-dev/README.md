@@ -22,31 +22,18 @@ The .env file wins over the env var when it contains LINODE_TOKEN.
 
 Note: the kubeconfig contents also live in Terraform state - keep the state file private.
 
-## Test OpenLDAP
+## OpenDirectory LDAP Configuration
 
-Terraform asks `Deploy the test OpenLDAP server? (true/false)` on every run (`var.deploy_ldap` has no
-default). Answer `false` to skip LDAP and get a faster cluster build; `true` deploys it. Skip the prompt with
-`-var deploy_ldap=false` or `deploy_ldap = false` in `terraform.tfvars`.
+The cluster is configured to use OpenDirectory for LDAP authentication. Configure your OpenDirectory server details:
 
-Deployed into the `ldap` namespace (chart: `charts/openldap`, osixia/openldap + phpLDAPadmin).
+- `ldap_fqdn`: The FQDN of your OpenDirectory LDAP server (e.g., `ldap.example.com`)
+- `ldap_user`: The bind user DN for your OpenDirectory (e.g., `uid=serviceaccount,ou=users,dc=example,dc=com`)
+- `ldap_password`: The bind password for the OpenDirectory service account
 
-- Base DN is derived from `domain` (`k8s.example.com` -> `dc=k8s,dc=example,dc=com`).
-- `ldap://ldap.<domain>:389` (STARTTLS works) and `ldaps://ldap.<domain>:636`. TLS passes through
-  Traefik, so slapd presents the cert-manager certificate for `cert_issuer`; connect by hostname (SNI).
-- GUI: `https://ldapadmin.<domain>`, log in as the admin DN.
-- 5 random users and 3 random groups (`memberOf` overlay enabled). Terraform writes
-  `ldap-users.csv` (gitignored, 0600) with username, full name, groups and password, plus rows for `admin` and `svc-bind`.
-- `cn=svc-bind,ou=services,<base>` is a read-only service account; credentials are sensitive outputs:
-
-```sh
-terraform output ldap_bind_dn
-terraform output -raw ldap_bind_password
-terraform output -raw ldap_admin_password
+These can be set in `terraform.tfvars` or in the `.env` file as environment variables:
+```
+LDAP_FQDN=ldap.example.com
+LDAP_USER=uid=serviceaccount,ou=users,dc=example,dc=com
+LDAP_PASSWORD=your-secure-password
 ```
 
-Notes:
-- The directory seeds once, on an empty volume. Later GUI changes persist; changing the seed in
-  Terraform needs the PVC deleted (`kubectl -n ldap delete sts openldap pvc/data-openldap-0`, then apply).
-- Passwords in the CSV are the initial ones, not updated if changed in the GUI.
-- slapd reads its certificate at startup; after a renewal run `kubectl -n ldap rollout restart sts/openldap`.
-- `ldap_allowed_cidrs` uses a NodeBalancer firewall, which covers every port on the shared NodeBalancer.
