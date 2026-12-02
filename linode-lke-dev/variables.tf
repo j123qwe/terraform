@@ -67,6 +67,18 @@ variable "grafana_host" {
   default     = null
 }
 
+variable "registry_host" {
+  description = "Docker Registry hostname; defaults to registry.<domain>"
+  type        = string
+  default     = null
+}
+
+variable "registry_storage_size" {
+  description = "PVC size for Docker Registry image storage"
+  type        = string
+  default     = "50Gi"
+}
+
 variable "dns_token" {
   description = "Linode token (Domains read/write) for the cert-manager DNS-01 webhook. Only needed if LINODE_TOKEN is not in the .env file."
   type        = string
