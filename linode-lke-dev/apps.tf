@@ -145,6 +145,16 @@ resource "helm_release" "monitoring" {
   values = [yamlencode({
     grafana = {
       adminPassword = random_password.grafana.result
+      plugins       = ["victoriametrics-logs-datasource@0.34.0"]
+      additionalDataSources = [{
+        name      = "VictoriaLogs"
+        uid       = "victorialogs"
+        type      = "victoriametrics-logs-datasource"
+        access    = "proxy"
+        url       = local.victorialogs_url
+        isDefault = false
+        editable  = false
+      }]
       ingress = {
         enabled          = true
         ingressClassName = "traefik"

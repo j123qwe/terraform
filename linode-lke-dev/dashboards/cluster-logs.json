@@ -1,0 +1,158 @@
+{
+  "uid": "lke-cluster-logs",
+  "title": "Kubernetes Container Logs",
+  "description": "Worker container stdout/stderr collected by Alloy. Queries use VictoriaLogs LogsQL.",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "tags": ["kubernetes", "logs", "alloy", "victorialogs"],
+  "timezone": "browser",
+  "refresh": "30s",
+  "time": {"from": "now-1h", "to": "now"},
+  "templating": {
+    "list": [
+      {
+        "name": "cluster",
+        "label": "Cluster",
+        "type": "textbox",
+        "query": ".*",
+        "current": {"text": ".*", "value": ".*"}
+      },
+      {
+        "name": "namespace",
+        "label": "Namespace",
+        "type": "textbox",
+        "query": ".*",
+        "current": {"text": ".*", "value": ".*"}
+      },
+      {
+        "name": "pod",
+        "label": "Pod",
+        "type": "textbox",
+        "query": ".*",
+        "current": {"text": ".*", "value": ".*"}
+      },
+      {
+        "name": "container",
+        "label": "Container",
+        "type": "textbox",
+        "query": ".*",
+        "current": {"text": ".*", "value": ".*"}
+      },
+      {
+        "name": "search",
+        "label": "Message regex",
+        "type": "textbox",
+        "query": ".*",
+        "current": {"text": ".*", "value": ".*"}
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Matching container logs",
+      "type": "logs",
+      "gridPos": {"x": 0, "y": 0, "w": 24, "h": 14},
+      "datasource": {"type": "victoriametrics-logs-datasource", "uid": "victorialogs"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "cluster:~${cluster:doublequote} namespace:~${namespace:doublequote} pod:~${pod:doublequote} container:~${container:doublequote} _msg:~${search:doublequote}",
+          "queryType": "instant",
+          "editorMode": "code",
+          "maxLines": 1000,
+          "direction": "desc"
+        }
+      ],
+      "options": {"showTime": true, "showLabels": true, "wrapLogMessage": true, "sortOrder": "Descending"}
+    },
+    {
+      "id": 2,
+      "title": "Log entries by stdout/stderr",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 14, "w": 12, "h": 8},
+      "datasource": {"type": "victoriametrics-logs-datasource", "uid": "victorialogs"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "cluster:~${cluster:doublequote} namespace:~${namespace:doublequote} pod:~${pod:doublequote} container:~${container:doublequote} _msg:~${search:doublequote} | stats by (stream) count() as entries",
+          "queryType": "statsRange",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+    },
+    {
+      "id": 3,
+      "title": "Alloy delivery retries and dropped entries / second",
+      "description": "Cluster-wide pipeline health, independent of the log filters above. Drops indicate data loss.",
+      "type": "timeseries",
+      "gridPos": {"x": 12, "y": 14, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(loki_write_batch_retries_total{namespace=\"monitoring\"}[$__rate_interval]))",
+          "legendFormat": "Retries",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(loki_write_dropped_entries_total{namespace=\"monitoring\"}[$__rate_interval]))",
+          "legendFormat": "Dropped entries",
+          "range": true
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "ops"}, "overrides": []}
+    },
+    {
+      "id": 4,
+      "title": "VictoriaLogs PVC used",
+      "type": "gauge",
+      "gridPos": {"x": 0, "y": 22, "w": 12, "h": 6},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * max(kubelet_volume_stats_used_bytes{namespace=\"monitoring\",persistentvolumeclaim=\"victorialogs-data\"}) / max(kubelet_volume_stats_capacity_bytes{namespace=\"monitoring\",persistentvolumeclaim=\"victorialogs-data\"})",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 70}, {"color": "red", "value": 85}]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Alloy coverage",
+      "description": "Ready collectors should match desired workers. Tainted workers are included.",
+      "type": "stat",
+      "gridPos": {"x": 12, "y": 22, "w": 12, "h": 6},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kube_daemonset_status_number_ready{namespace=\"monitoring\",daemonset=\"alloy\"}",
+          "legendFormat": "Ready",
+          "instant": true
+        },
+        {
+          "refId": "B",
+          "expr": "kube_daemonset_status_desired_number_scheduled{namespace=\"monitoring\",daemonset=\"alloy\"}",
+          "legendFormat": "Desired",
+          "instant": true
+        }
+      ]
+    }
+  ]
+}

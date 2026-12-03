@@ -86,6 +86,28 @@ variable "dns_token" {
   sensitive   = true
 }
 
+variable "logs_storage_size" {
+  description = "VictoriaLogs PVC capacity for seven-day retention; size from measured daily stored logs plus headroom"
+  type        = string
+  default     = "50Gi"
+
+  validation {
+    condition     = can(regex("^[1-9][0-9]*(Gi|Ti)$", var.logs_storage_size))
+    error_message = "logs_storage_size must be a positive whole number of Gi or Ti (for example, 50Gi)."
+  }
+}
+
+variable "logs_storage_class" {
+  description = "StorageClass for VictoriaLogs; linode-block-storage deletes the volume when its PVC is deleted"
+  type        = string
+  default     = "linode-block-storage"
+
+  validation {
+    condition     = length(trimspace(var.logs_storage_class)) > 0
+    error_message = "logs_storage_class must name an existing StorageClass."
+  }
+}
+
 variable "ldap_fqdn" {
   description = "OpenDirectory LDAP server FQDN (e.g., ldap.example.com). Read from the LDAP_FQDN environment variable if set."
   type        = string

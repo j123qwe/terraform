@@ -9,6 +9,10 @@ acme_email = "you@example.com"
 domain     = "dev.example.com" # Linode-hosted DNS zone
 # cert_issuer = "letsencrypt-prod"                # default is selfsigned; also: letsencrypt-staging
 
+# Seven-day container log history; capacity depends on measured log volume.
+# logs_storage_size  = "50Gi"
+# logs_storage_class = "linode-block-storage" # or linode-block-storage-retain
+
 # OpenDirectory LDAP configuration (read from .env if not set here)
 # ldap_fqdn     = "ldap.example.com"
 # ldap_user     = "uid=serviceaccount,ou=users,dc=example,dc=com"
