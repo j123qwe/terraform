@@ -4,7 +4,7 @@
 Kubeconfig is written to `./kubeconfig-<label>.yaml` (mode 0600).
 
 ```sh
-# Token (PAT with LKE + Linodes read/write) - pick one:
+# Token (PAT with LKE, Linodes, Firewalls, NodeBalancers and Domains read/write) - pick one:
 cp .env.example .env && chmod 600 .env && $EDITOR .env   # file (default ./.env)
 # export LINODE_TOKEN=<token>                            # or env var
 cp terraform.tfvars.example terraform.tfvars   # optional
@@ -21,6 +21,37 @@ Use a different secrets file with `-var env_file=~/.secrets/linode.env` (or `env
 The .env file wins over the env var when it contains LINODE_TOKEN.
 
 Note: the kubeconfig contents also live in Terraform state - keep the state file private.
+
+## Firewalls
+
+Traefik's LoadBalancer service provisions a NodeBalancer with TCP ports 80 and
+443. No Cloud Firewall is attached to the NodeBalancer; its configured listeners
+determine which ports accept connections.
+
+The Linode Cloud Firewall Controller manages a separate firewall for the workers,
+including nodes added or recycled after deployment. Its pinned default rules allow
+LKE's private control-plane, DNS, Calico and NodeBalancer traffic, and public
+ICMP; other unsolicited inbound traffic is dropped. TCP 9098 from
+`192.168.128.0/17` is additionally allowed for LKE health checks. Outbound traffic
+is allowed. NodePort services are not directly accessible from the internet; use
+the NodeBalancer. The controller uses the LKE-managed `kube-system/linode`
+credentials, not the Terraform token. This does not restrict the managed
+Kubernetes API: its control-plane ACL remains disabled.
+
+After applying, confirm the `cloud-firewall-controller` deployment is ready,
+the `kube-system/primary` CloudFirewall has an ID, and the corresponding Linode
+firewall lists every worker. Verify the Traefik NodeBalancer exposes only ports
+80 and 443; test HTTP, HTTPS, and cluster health. Recheck after a node recycle.
+Existing firewalls on worker nodes can
+conflict: inspect them before applying. Controller reconciliation is asynchronous,
+so new nodes are not protected until they are attached. A ready Helm deployment
+alone does not prove that reconciliation succeeded; inspect controller logs and
+the Linode firewall devices if verification fails.
+
+Before destroying the cluster, record the worker firewall ID. The controller
+owns that firewall outside Terraform state; after destroy, verify it was removed
+and delete it manually if it remains. Removing the controller or its CRD may
+leave the firewall or a finalizer behind, so check both when uninstalling.
 
 ## Container logging
 
